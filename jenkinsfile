@@ -1,0 +1,54 @@
+pipeline{
+    agent any
+    stages{
+        stage('code'){
+            steps{
+                git 'https://github.com/G-Sadik/practice'
+            }
+        }
+        stage('build'){
+            steps{
+                sh 'mvn clean package'
+            }
+        }
+        stage('deploy'){
+            steps{
+                deploy adapters: [tomcat9(alternativeDeploymentContext: '', credentialsId: 'sadik', path: '', url: 'http://localhost:8080/')], contextPath: 'docker-project', war: 'target/*.war'
+            }
+        }
+        stage('nexus'){
+            steps{
+                nexusArtifactUploader artifacts: [[artifactId: 'myapp', classifier: '', file: 'target/myapp.war', type: '.war']], credentialsId: 'nexux', groupId: 'com.example', nexusUrl: 'localhost:8081', nexusVersion: 'nexus3', protocol: 'http', repository: 'docker-web', version: '1.0.0'
+            }
+        }
+        stage('sonar') {
+            environment {
+                scannerHome = tool 'sonar-scanner'
+            }
+            steps{
+                withSonarQubeEnv('sonar'){
+                    sh "${scannerHome}/bin/sonar-scanner -Dsonar.projectKey=docker-project -Dsonar.sources=src -Dsonar.java.binaries=target/classes"
+                }
+            }
+        }
+        stage('docker-img') {
+            steps {
+                sh 'docker build -t docker-project:latest .'
+            }
+        }
+        stage('image-push') {
+            steps {
+                script {
+                    withDockerRegistry(credentialsId: 'dockerhub') {
+                        sh "docker push docker-project:latest "
+                    }
+                }
+            }
+        } 
+        stage('docker-container') {
+            steps {
+                sh 'docker run -itd --name docker-project1 -p 5000:80 docker-project:latest'
+            }
+        }
+    }
+}
