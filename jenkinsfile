@@ -1,53 +1,48 @@
-pipeline{
+pipeline {
     agent any
-    stages{
-        stage('code'){
-            steps{
-                git 'https://github.com/G-Sadik/practice'
+
+    environment {
+        SCANNER_HOME = tool 'sonar'
+    }
+
+    stages {
+        stage('code') {
+            steps {
+                git branch: 'master', url: 'https://github.com'
             }
         }
-        stage('build'){
-            steps{
+
+        stage('build') {
+            steps {
                 sh 'mvn clean package'
             }
         }
-        stage('deploy'){
-            steps{
-                deploy adapters: [tomcat9(alternativeDeploymentContext: '', credentialsId: 'sadik', path: '', url: 'http://localhost:8080/')], contextPath: 'docker-project', war: 'target/*.war'
-            }
-        }
-        stage('nexus'){
-            steps{
-                nexusArtifactUploader artifacts: [[artifactId: 'myapp', classifier: '', file: 'target/myapp.war', type: '.war']], credentialsId: 'nexux', groupId: 'com.example', nexusUrl: 'localhost:8081', nexusVersion: 'nexus3', protocol: 'http', repository: 'docker-web', version: '1.0.0'
-            }
-        }
-        stage('sonar') {
-            environment {
-                scannerHome = tool 'sonar-scanner'
-            }
-            steps{
-                withSonarQubeEnv('sonar'){
-                    sh "${scannerHome}/bin/sonar-scanner -Dsonar.projectKey=docker-project -Dsonar.sources=src -Dsonar.java.binaries=target/classes"
+
+        stage('QAT') {
+            steps {
+                withSonarQubeEnv('sonar') {
+                    sh '''$SCANNER_HOME/bin/sonar-scanner \
+                    -Dsonar.projectName=java-project \
+                    -Dsonar.projectKey=java-project'''
                 }
             }
         }
-        stage('docker-img') {
+
+        stage('trivy-fs') {
             steps {
-                sh 'docker build -t docker-project:latest .'
+                sh 'trivy fs . > trivyfs.txt'
             }
         }
-        stage('image-push') {
+
+        stage('nexus') {
             steps {
-                script {
-                    withDockerRegistry(credentialsId: 'dockerhub') {
-                        sh "docker push docker-project:latest "
-                    }
-                }
+                nexusArtifactUploader artifacts: [[artifactId: 'myapp', classifier: '', file: 'target/myapp.war', type: 'war']], credentialsId: 'nexux', groupId: 'com.example', nexusUrl: 'localhost:8081', nexusVersion: 'nexus3', protocol: 'http', repository: 'java-project', version: '1.0.0'
             }
-        } 
-        stage('docker-container') {
+        }
+
+        stage('tomcat') {
             steps {
-                sh 'docker run -itd --name docker-project1 -p 5000:80 docker-project:latest'
+                deploy adapters: [tomcat9(alternativeDeploymentContext: '', credentialsId: 'sadik', path: '', url: 'http://localhost:8080/')], contextPath: 'java-project', war: 'target/*.war'
             }
         }
     }
