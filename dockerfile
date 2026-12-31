@@ -1,4 +1,4 @@
-fROM nginx
-COPY src/main/webapp/index.html /usr/share/nginx/html 
-EXPOSE 80
-
+FROM tomcat:9.0-jdk21
+COPY target/myapp.war /usr/local/tomcat/webapps/ROOT.war
+EXPOSE 8080
+CMD ["catalina.sh", "run"]
