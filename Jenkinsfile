@@ -3,12 +3,17 @@ pipeline {
 
     environment {
         SCANNER_HOME = tool 'sonar'
+        IMAGE_NAME = 'sadik18/java'
+        IMAGE_TAG = 'v1'
+        IMAGE_FULL = "${IMAGE_NAME}:${IMAGE_TAG}"
+        CONTAINER_NAME = 'j1'
+        APP_PORT = '5000'
     }
 
     stages {
         stage('code') {
             steps {
-                git branch: 'master', url: 'https://github.com'
+                git 'https://github.com/G-Sadik/java-app'
             }
         }
 
@@ -40,9 +45,32 @@ pipeline {
             }
         }
 
-        stage('tomcat') {
+        stage('docker-img') {
             steps {
-                deploy adapters: [tomcat9(alternativeDeploymentContext: '', credentialsId: 'sadik', path: '', url: 'http://localhost:8080/')], contextPath: 'java-project', war: 'target/*.war'
+                sh "docker build -f dockerfile -t ${IMAGE_FULL} ."
+            }
+        }
+
+        stage('image-scan') {
+            steps {
+                sh "trivy image ${IMAGE_FULL}"
+            }
+        }
+
+        stage('image-push') {
+            steps {
+                script {
+                    withDockerRegistry(credentialsId: 'dockerhub') {
+                        sh "docker push ${IMAGE_FULL}"
+                    }
+                }
+            }
+        }
+
+        stage('deploy-container') {
+            steps {
+                sh "docker rm ${CONTAINER_NAME} -f || true"
+                sh "docker run -d --name ${CONTAINER_NAME} -p ${APP_PORT}:8080 ${IMAGE_FULL}"
             }
         }
     }
