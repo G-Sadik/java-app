@@ -11,6 +11,11 @@ pipeline {
     }
 
     stages {
+        stage('cleanWS') {
+            steps {
+                cleanWs()
+            }
+        }
         stage('code') {
             steps {
                 git 'https://github.com/G-Sadik/java-app'
