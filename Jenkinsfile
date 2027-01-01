@@ -58,7 +58,7 @@ pipeline {
 
         stage('image-scan') {
             steps {
-                sh "trivy image ${IMAGE_FULL}"
+                sh "trivy image ${IMAGE_FULL} > trivyimage.txt"
             }
         }
 
